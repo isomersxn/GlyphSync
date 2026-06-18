@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GlyphSync</string>
+    <string name="subtitle">Syncs the Glyph lights to your real ringtone on WhatsApp calls.</string>
+    <string name="status_notification">Notification access: %1$s</string>
+    <string name="status_mic">Microphone (audio capture): %1$s</string>
+    <string name="grant_notification">Grant notification access</string>
+    <string name="grant_mic">Grant microphone permission</string>
+    <string name="test_start">Test sync (play a ringtone, then tap)</string>
+    <string name="test_stop">Stop test</string>
+</resources>
