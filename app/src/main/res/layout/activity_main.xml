@@ -52,6 +52,27 @@
             android:text="@string/grant_mic"
             android:layout_marginBottom="32dp" />
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="?android:attr/listDivider"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:id="@+id/glyphStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/glyph_status_idle"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:paddingBottom="12dp" />
+
+        <Button
+            android:id="@+id/btnTestGlyph"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/test_glyph" />
+
         <Button
             android:id="@+id/btnTest"
             android:layout_width="match_parent"

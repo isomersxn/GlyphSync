@@ -19,12 +19,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GlyphSync">
 
-        <!-- GDK API key. Get one from Nothing's Developer Programme and paste it here.
-             On Android 16+ / newer NothingOS the key is no longer enforced, but the
-             meta-data tag should stay. -->
+        <!-- GDK key. "test" is the official value for debug builds (which this is),
+             so no application to Nothing is needed. For a Play Store release you'd
+             swap in a real key from Nothing's Developer Programme. -->
         <meta-data
             android:name="NothingKey"
-            android:value="PASTE_YOUR_GDK_API_KEY_HERE" />
+            android:value="test" />
 
         <activity
             android:name=".MainActivity"

@@ -2,6 +2,8 @@ package com.zayan.glyphsync
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.nothing.ketchum.Glyph
 import com.nothing.ketchum.GlyphFrame
@@ -10,79 +12,100 @@ import com.nothing.ketchum.GlyphManager
 /**
  * Thin wrapper around Nothing's GlyphManager.
  *
- * Lifecycle: call [init] once (it connects to the Glyph service asynchronously),
- * then [setLevel] as often as you like while a call rings, then [turnOff] + [release].
- *
- * NOTE ON API VERSIONS: the GDK's builder helper names have shifted slightly between
- * community releases (e.g. buildChannelC vs buildChannel(int)). If your jar doesn't
- * compile against the calls below, open the official sample app for your jar version
- * and match its method names — the concepts (register -> openSession -> displayProgress)
- * are stable.
+ * Call [init] once (it connects asynchronously and reports back through onReady
+ * whether the SDK accepted the app), then [setProgress] / [setLevel] to light the
+ * C-strip, then [turnOff] + [release].
  */
 class GlyphController(private val context: Context) {
 
     private var manager: GlyphManager? = null
-    @Volatile private var connected = false
+    private val main = Handler(Looper.getMainLooper())
+
+    @Volatile var connected = false; private set
+    @Volatile var registered = false; private set
+
+    /** Reports (connected, registered). registered == false usually means a bad/absent key. */
+    private var onReady: ((connected: Boolean, registered: Boolean) -> Unit)? = null
 
     private val callback = object : GlyphManager.Callback {
         override fun onServiceConnected(name: ComponentName?) {
+            var reg = false
             try {
-                // Phone (2a) == DEVICE_23111. Use DEVICE_23113 for the 2a Plus.
-                manager?.register(Glyph.DEVICE_23111)
+                // Phone (2a) == DEVICE_23111. register() returns true if the SDK accepts us.
+                reg = manager?.register(Glyph.DEVICE_23111) ?: false
+                registered = reg
                 manager?.openSession()
                 connected = true
-                Log.d(TAG, "Glyph session open")
+                Log.d(TAG, "connected; register=$reg")
             } catch (e: Exception) {
                 Log.e(TAG, "register/openSession failed", e)
             }
+            main.post { onReady?.invoke(connected, reg) }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             connected = false
-            Log.d(TAG, "Glyph service disconnected")
+            Log.d(TAG, "service disconnected")
         }
     }
 
-    fun init() {
+    fun init(onReady: ((connected: Boolean, registered: Boolean) -> Unit)? = null) {
+        this.onReady = onReady
         manager = GlyphManager.getInstance(context.applicationContext)
         manager?.init(callback)
     }
 
-    /**
-     * Light the C-strip as a VU meter proportional to [level] (0f..1f), and flash the
-     * A/B zones on loud peaks so the lights actually "dance" with the ringtone.
-     */
-    fun setLevel(level: Float) {
+    /** Light the C-strip up to [level] (0f..1f). No audio needed. */
+    fun setProgress(level: Float) {
         val mgr = manager ?: return
         if (!connected) return
-        val clamped = level.coerceIn(0f, 1f)
         try {
-            // Main amplitude meter on the long C channel (0..100).
-            val progress = (clamped * 100).toInt()
-            val cFrame: GlyphFrame = mgr.glyphFrameBuilder
-                .buildChannel(Glyph.Code_23111.C_1) // any C index selects the C strip for progress
+            val frame: GlyphFrame = mgr.glyphFrameBuilder
+                .buildChannel(Glyph.Code_23111.C_1) // any C index selects the C strip
                 .build()
-            mgr.displayProgress(cFrame, progress)
+            mgr.displayProgress(frame, (level.coerceIn(0f, 1f) * 100).toInt())
+        } catch (e: Exception) {
+            Log.e(TAG, "setProgress failed", e)
+        }
+    }
 
-            // Peak flash on the A/B zones.
-            if (clamped > PEAK_THRESHOLD) {
-                val flash: GlyphFrame = mgr.glyphFrameBuilder
+    /** Same as setProgress but also flashes the A/B zones on loud peaks (used for audio sync). */
+    fun setLevel(level: Float) {
+        setProgress(level)
+        val mgr = manager ?: return
+        if (connected && level > PEAK_THRESHOLD) {
+            try {
+                val flash = mgr.glyphFrameBuilder
                     .buildChannel(Glyph.Code_23111.A)
                     .buildChannel(Glyph.Code_23111.B)
                     .build()
                 mgr.toggle(flash)
+            } catch (e: Exception) {
+                Log.e(TAG, "peak flash failed", e)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "setLevel failed", e)
         }
     }
 
-    fun turnOff() {
-        try {
-            manager?.turnOff()
-        } catch (e: Exception) {
-            Log.e(TAG, "turnOff failed", e)
+    /** A self-contained up/down sweep so you can see the lights without playing any sound. */
+    fun runSweep(passes: Int = 2) {
+        val stepMs = 40L
+        var t = 0
+        val total = passes * 50 // 25 up + 25 down per pass
+        val tick = object : Runnable {
+            override fun run() {
+                if (!connected || t > total) { turnOff(); return }
+                val phase = t % 50
+                val level = if (phase <= 25) phase / 25f else (50 - phase) / 25f
+                setProgress(level)
+                t++
+                main.postDelayed(this, stepMs)
+            }
         }
+        main.post(tick)
+    }
+
+    fun turnOff() {
+        try { manager?.turnOff() } catch (e: Exception) { Log.e(TAG, "turnOff failed", e) }
     }
 
     fun release() {
@@ -95,6 +118,7 @@ class GlyphController(private val context: Context) {
         }
         manager = null
         connected = false
+        registered = false
     }
 
     companion object {

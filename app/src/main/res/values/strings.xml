@@ -6,6 +6,8 @@
     <string name="status_mic">Microphone (audio capture): %1$s</string>
     <string name="grant_notification">Grant notification access</string>
     <string name="grant_mic">Grant microphone permission</string>
-    <string name="test_start">Test sync (play a ringtone, then tap)</string>
-    <string name="test_stop">Stop test</string>
+    <string name="glyph_status_idle">Tap \"Test lights\" first — it needs no sound.</string>
+    <string name="test_glyph">1) Test lights (no sound needed)</string>
+    <string name="test_start">2) Test with sound (play music first)</string>
+    <string name="test_stop">Stop sound test</string>
 </resources>
